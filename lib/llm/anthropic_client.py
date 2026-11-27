@@ -20,6 +20,7 @@ import re
 from collections.abc import Callable, Iterator
 from typing import Any
 
+import httpx2
 from tenacity import Retrying, stop_after_attempt, wait_exponential
 
 from ..core.env import ANTHROPIC_API_KEY
@@ -34,6 +35,22 @@ DEFAULT_MODEL = "claude-sonnet-5"
 # caused the previous failure.
 BASE_MAX_TOKENS = 20000
 MAX_TOKENS_GROWTH_FACTOR = 1.25
+
+# The SDK's own default (`read=600`, i.e. 10 minutes between chunks) is
+# built for long non-streaming generations, not a chat UI — a connection
+# that's genuinely stuck (observed on Streamlit Cloud right after a cold
+# start/rehydration: the first outbound request from a fresh container
+# occasionally never gets a response) looks identical to a slow one for up
+# to 10 minutes, which a user will always read as "it's broken" long before
+# the SDK itself gives up. httpx's `read` timeout is per-chunk (time
+# between successive reads), not a total-call ceiling, so this doesn't
+# affect a normal streamed reply — Anthropic sends delta/thinking events
+# continuously while generating; it only fires when nothing arrives at all
+# for that long, which is exactly the stuck case this exists to catch.
+# `httpx2`, not `httpx` — the Anthropic SDK installed here (see
+# mcp_st_bridge.py's own httpx2 import) rejects a plain httpx.Timeout with
+# a TypeError naming the mismatch explicitly.
+_CLIENT_TIMEOUT = httpx2.Timeout(connect=10.0, read=60.0, write=60.0, pool=60.0)
 
 
 def _parse_json_response(text: str) -> dict[str, Any]:
@@ -124,7 +141,7 @@ class AnthropicClient:
         back as a `tool_result` user turn, and call again — until Claude
         stops asking for tools.
         """
-        client = self._anthropic.Anthropic(api_key=self.api_key)
+        client = self._anthropic.Anthropic(api_key=self.api_key, timeout=_CLIENT_TIMEOUT)
 
         final_prompt = prompt
         if response_schema is not None:
@@ -238,7 +255,7 @@ class AnthropicClient:
         tool call has to finish before its result can be fed back) before
         the *next* round's text streams to the caller.
         """
-        client = self._anthropic.Anthropic(api_key=self.api_key)
+        client = self._anthropic.Anthropic(api_key=self.api_key, timeout=_CLIENT_TIMEOUT)
         anthropic_tools = _to_anthropic_tools(tools) if tools else None
         anthropic_system = _to_anthropic_system(system_instruction)
         messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]

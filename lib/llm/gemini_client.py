@@ -42,6 +42,11 @@ from .tool_types import ToolCall, ToolCallLoopGuard
 logger = get_logger("llm")
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
+# See anthropic_client.py's _CLIENT_TIMEOUT for why: a connection stuck
+# right after a cold start shouldn't be able to hang the whole script run
+# for however long the SDK's own undocumented default happens to be.
+# `http_options.timeout` is milliseconds, per google-genai's convention.
+_CLIENT_TIMEOUT_MS = 60_000
 
 
 def _log_retry_attempt(retry_state) -> None:
@@ -88,6 +93,7 @@ class GeminiClient:
 
     def __init__(self, api_key: str | None = None, model: str = DEFAULT_MODEL):
         from google import genai
+        from google.genai import types
 
         api_key = api_key or GEMINI_API_KEY
         if not api_key:
@@ -97,7 +103,10 @@ class GeminiClient:
             )
         self.api_key = api_key
         self.model_name = model
-        self._client = genai.Client(api_key=api_key)
+        self._client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=_CLIENT_TIMEOUT_MS),
+        )
 
     def generate_response(
         self,
