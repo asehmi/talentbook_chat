@@ -251,6 +251,13 @@ def _render_chat() -> None:
 
     server_address = server_address.strip()
     if not token or not server_address:
+        st.markdown(
+            "**This chat is one way to talk to Talentbook, not the only one.** "
+            "Talentbook speaks MCP, the open standard AI tools use to reach "
+            "real data instead of guessing from a prompt alone. The same "
+            "token you paste in below also works from Claude Code, or any "
+            "other MCP-capable tool — see the Instructions page for how."
+        )
         prompt = (
             "Enter a Talentbook access token in the sidebar to start chatting"
             if IS_PROD
@@ -449,7 +456,13 @@ def _render_instructions() -> None:
         st.page_link(_chat_page, icon=":material/forum:")
 
     st.title(":material/menu_book: Instructions")
-    st.caption("Everything you need to get a token and start chatting with your own Talentbook data.")
+    st.markdown(
+        "Talentbook speaks MCP, the open standard AI tools use to reach real "
+        "data instead of guessing from a prompt alone. This chat app is one "
+        "way to use that connection, not the only one — see step 5 below for "
+        "the others. Steps 1 through 4 get you a token and set you up here "
+        "first, since you'll want one either way."
+    )
 
     st.subheader("1. Get two access tokens")
     st.markdown(
@@ -527,7 +540,48 @@ def _render_instructions() -> None:
     )
     st.caption("Swap CANVAS-1 and CANVAS-2 for your own canvas names.")
 
-    st.subheader("5. Keep your tokens safe")
+    st.subheader("5. Use the same token from Claude Code, or any MCP tool")
+    st.markdown(
+        "This chat app isn't a special gateway — Talentbook's MCP server is "
+        "a plain, standard endpoint, and anything that speaks MCP and can "
+        "send a bearer token connects to it the same way this app does."
+    )
+    st.markdown(
+        "If you use **Claude Code**, the fastest route is the "
+        "[`talentbook-mcp`](https://github.com/asehmi/talentbook-mcp) plugin "
+        "— install it, then paste your token when it asks:"
+    )
+    st.code(
+        "claude plugin install talentbook-mcp --marketplace asehmi/talentbook-mcp",
+        language="bash",
+    )
+    st.markdown(
+        "It bundles a handful of ready-made commands too — "
+        "`/talentbook-mcp:talentbook-checkin`, "
+        "`/talentbook-mcp:talentbook-consultation`, "
+        "`/talentbook-mcp:talentbook-goal-planner`, and a couple more — for "
+        "the things people ask most, without having to write the prompt "
+        "yourself each time."
+    )
+    st.markdown("Without the plugin, point any MCP client at the server directly, with the same token:")
+    st.code(
+        f'claude mcp add --transport http talentbook '
+        f'{BACKEND_BASE_URL.rstrip("/")}/mcp/ \\\n'
+        '  --header "Authorization: Bearer <your-token>"',
+        language="bash",
+    )
+    st.caption(
+        "The trailing slash on the URL matters — a bare `/mcp` with nothing "
+        "after it 404s."
+    )
+    st.markdown(
+        "Claude Desktop and ChatGPT both support remote MCP connectors too, "
+        "but only ones offering a full OAuth sign-in — Talentbook doesn't "
+        "have that yet, so they can't connect directly today. Claude Code "
+        "and any token-based MCP client, this chat app included, already do."
+    )
+
+    st.subheader("6. Keep your tokens safe")
     st.markdown(
         "Treat each one like a password — don't share it, and revoke it from "
         "Connected Agents once you're done testing."
