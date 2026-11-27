@@ -33,6 +33,7 @@ import json
 import threading
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from contextlib import AsyncExitStack
 from typing import Any
 
@@ -88,6 +89,20 @@ def _mcp_error_message(exc: BaseException) -> str | None:
     return None
 
 
+# Generous, but bounded: an agentic turn can legitimately take a while (the
+# retry loop in call_tool() alone can run ~22s on a sustained rate limit),
+# and a connection right after a Streamlit Cloud cold start/rehydration can
+# be slower than usual too. Without *some* ceiling, a stuck await on
+# `_run()`'s blocking `.result()` just hangs the whole script run forever —
+# observed in prod as an auto-sent first prompt that showed the user's own
+# message and then nothing, recoverable only by submitting a new prompt
+# (which cancels the stuck run and starts a fresh one). A bounded timeout
+# turns that same hang into a clean, catchable McpConnectionError instead,
+# so the run finishes and the UI never needs a second interaction to unstick
+# itself.
+_CALL_TIMEOUT_SECONDS = 45.0
+
+
 class McpBridge:
     """One persistent MCP `ClientSession`, owned by a dedicated background
     thread's event loop, exposed to the main Streamlit thread as plain
@@ -124,8 +139,17 @@ class McpBridge:
         await session.initialize()
         return session
 
-    def _run(self, coro):
-        return asyncio.run_coroutine_threadsafe(coro, self._loop).result()
+    def _run(self, coro, timeout: float = _CALL_TIMEOUT_SECONDS):
+        future = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        try:
+            return future.result(timeout=timeout)
+        except FutureTimeoutError:
+            future.cancel()
+            raise McpConnectionError(
+                f"The Talentbook MCP server took longer than {timeout:.0f}s to "
+                "respond — this can happen right after the app wakes up from "
+                "sleep. Try again."
+            ) from None
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> str:
         """Call one tool and return its result as text, retrying briefly on
