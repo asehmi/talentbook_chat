@@ -2,7 +2,7 @@
 
 Streamlit MCP chat client: secure agent interaction with Talentbook.
 
-A real LLM agentic-tool-use loop over a running [Talentbook](https://github.com/)
+A real LLM agentic-tool-use loop over a running [Talentbook](https://talentbook.io)
 backend's MCP connector — the LLM decides for itself which tools to call,
 based on whatever access token you paste into the sidebar. Nothing is
 pinned to one account: a personal `tb_pat_...` token exposes your own
@@ -16,6 +16,10 @@ dependencies (no database, no Reflex, no other services) so it can run and
 deploy on its own. `app_mcp_repl.py` is a second, CLI-based way to use the
 same MCP connector — handy for scripting or debugging a token's tools
 without opening the chat UI.
+
+Looking to connect an AI agent instead of opening this chat UI? See
+[`talentbook-mcp`](https://github.com/asehmi/talentbook-mcp), the Claude
+Code plugin over the same MCP server.
 
 ## Run locally
 
