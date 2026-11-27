@@ -362,6 +362,25 @@ def _render_chat() -> None:
             "Walk me through our work-job templates and the skills they need."
         ),
     }
+    suggestions = PERSONAL_SUGGESTIONS if is_personal else ORG_SUGGESTIONS
+
+    # Auto-send "Tasks you can perform" the first time this token *kind*
+    # (personal vs org) ever has an empty chat, rather than waiting on a
+    # pill click — the viewer sees what the assistant can do with zero
+    # interaction. This also sidesteps a Streamlit Cloud cold-start
+    # wrinkle: a click landing on a pills widget created in the very run
+    # the app just rehydrated in can occasionally show the pill as
+    # selected without its on_change callback ever firing, so nothing
+    # gets sent. Gated on `not state.chat_messages` as well as the kind,
+    # so this fires once per fresh sign-in but not again after a
+    # mid-conversation token switch, which already leaves its own
+    # boundary message in place.
+    auto_greet_kind = "personal" if is_personal else "org"
+    state.setdefault("auto_greeted_kinds", set())
+    auto_prompt = None
+    if not state.chat_messages and auto_greet_kind not in state.auto_greeted_kinds:
+        auto_prompt = suggestions[":material/help: Tasks you can perform"]
+        state.auto_greeted_kinds.add(auto_greet_kind)
 
     # In the sidebar, not the main column, and always rendered rather than
     # only before the first message — a plain main-column widget would
@@ -372,7 +391,6 @@ def _render_chat() -> None:
     # condition to get wrong.
     with st.sidebar:
         st.subheader(":material/lightbulb: Example questions")
-        suggestions = PERSONAL_SUGGESTIONS if is_personal else ORG_SUGGESTIONS
         pills_key = f"suggestion_pills_{len(state.chat_messages)}"
 
         def _apply_suggestion() -> None:
@@ -406,7 +424,7 @@ def _render_chat() -> None:
         "Ask about your goals, skills, OKRs, journal, or canvas…",
         submit_mode="disable",
     )
-    prompt = typed or suggested_prompt
+    prompt = typed or suggested_prompt or auto_prompt
 
     messages = state.chat_messages
     for msg in messages:
