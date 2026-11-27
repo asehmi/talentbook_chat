@@ -51,6 +51,34 @@ app_mcp_repl.py --help` for the full command list.
 (just `list`/`call`/`repl`, no `consult`) — kept for reference, but
 `app_mcp_repl.py` is the one to actually use.
 
+## Other ways to connect
+
+This chat app and `app_mcp_repl.py` are two thin clients over Talentbook's MCP server, but
+they're not the only way in — the server itself is a plain, standard MCP endpoint, and
+anything that speaks MCP and can send a bearer token connects to it the same way these do.
+
+The [`talentbook-mcp`](https://github.com/asehmi/talentbook-mcp) Claude Code plugin is the
+packaged option — install it, paste a token, and the agent gets the same tool catalog plus
+a handful of ready-made commands:
+
+```bash
+claude plugin install talentbook-mcp --marketplace asehmi/talentbook-mcp
+```
+
+Without the plugin, point any MCP client at the server directly, with a token from
+`/app/connected-agents`:
+
+```bash
+claude mcp add --transport http talentbook https://talentbook.io/mcp/ \
+  --header "Authorization: Bearer <your-token>"
+```
+
+**The trailing slash on the URL matters** — a bare `/mcp` with nothing after it 404s.
+
+Claude Desktop and ChatGPT both support remote MCP connectors too, but only ones offering a
+full OAuth sign-in — Talentbook doesn't have that yet, so they can't connect directly today.
+Claude Code and any other token-based MCP client, this app included, already do.
+
 ## Configuration
 
 All configuration is read via Streamlit's own secrets mechanism
