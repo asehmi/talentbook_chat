@@ -10,12 +10,10 @@ goals/skills/OKRs/journal/canvas, an org-scoped one exposes that
 organisation's roster and role baselines instead, and the chat adapts to
 whichever scopes the token actually grants.
 
-This repo is a standalone copy of Talentbook's `app_st/app_st_mcp_chat.py`
-page (now `app_mcp_chat_streamlit.py` here), trimmed to just its own
-dependencies (no database, no Reflex, no other services) so it can run and
-deploy on its own. `app_mcp_repl.py` is a second, CLI-based way to use the
-same MCP connector — handy for scripting or debugging a token's tools
-without opening the chat UI.
+This repo is a standalone, deployable chat client — no database, no Reflex,
+no other services, just its own dependencies. `app_mcp_repl.py` is a
+second, CLI-based way to use the same MCP connector — handy for scripting
+or debugging a token's tools without opening the chat UI.
 
 Looking to connect an AI agent instead of opening this chat UI? See
 [`talentbook-mcp`](https://github.com/asehmi/talentbook-mcp), the Claude
